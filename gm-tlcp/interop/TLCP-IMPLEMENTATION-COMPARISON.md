@@ -820,6 +820,18 @@ If we rank purely on spec conformance (ignoring the interop cluster):
 
     **Verification** (gates preserved from 0.6.2): all 7 gates green · 125 lib / 13 loopback / 32 integration passed (preserved). **Audit tally post-0.6.3**: 7 Critical resolved (C-1..C-5), **1 Critical new (F4, scope = R-9)**, 3 Major resolved, 6 Minor resolved, 2 Doc resolved. **gm-tlcp 0.6.3 is the new audit-baseline with first verified cross-impl interop evidence**.
 
+12. **gm-tlcp 0.6.3 (R-9 addendum, 2026-09-09)** — **F4 External-Upstream-Blocker reclassification** after R-9.1 empirical diagnostic. **Production source unchanged at 0.6.3** (no code patches; only test comment + audit/COMPARISON doc updates). R-9.1 captured both processes mid-hang via `sample(1)`:
+
+    - **gmssl server**: 99.6% in `do_send_select -> __select` (data-loop echo path); no time in any actual record-encryption work.
+    - **gm-tlcp client**: 100% in `mio::Selector::select` (tokio reactor parked, waiting for I/O readiness).
+    - **netstat**: server recv-Q=59 (client data waiting in kernel buffer), client recv-Q=0 (server echo never reached the client).
+
+    Verdict: classic deadlock, not a wire-format mismatch. The three record-layer hypotheses from R-8 (H1 GCM nonce per RFC 5288 §3, H2 GCM AAD per RFC 5246 §6.2.3.3, H3 CBC padding) are **eliminated by code-level comparison** (see [`F4-DIAGNOSTIC-2026-09-09.md`](F4-DIAGNOSTIC-2026-09-09.md) §5). Strong hypothesis H-A: gmssl-master `tools/tlcp_server.c::do_send_select` state-machine bug — `tls_send` keeps returning `TLS_ERROR_SEND_AGAIN` while `__select` reports the socket writable. Both 500ms and 1500ms pre-write sleeps fail; this is a hard deadlock, not a timing race.
+
+    **Action**: F4 severity downgraded from `Critical` to `External-Upstream-Blocker`. gm-tlcp source unchanged. No 0.6.4 release. The 7 `#[ignore]`-d `gmssl_interop.rs` tests remain `#[ignore]`-d; once gmssl-master resolves the deadlock, those tests can be re-evaluated for inclusion in CI. Tracking issue: gmssl-master (URL TBD). Reference: [`AUDIT-2026-09-06-v2.md`](AUDIT-2026-09-06-v2.md) v2-rev12 (this revision).
+
+    **Verification**: all 7 gates preserved (no code changes; test comment-only edit verified by full re-run). **Audit tally post-R-9**: 7 Critical resolved, 0 Critical blocked, 3 Major resolved, 0 Major blocked, 6 Minor resolved, 0 Minor blocked, 2 Doc resolved, 0 Doc blocked, **1 External-Upstream-Blocker (F4)**. **gm-tlcp 0.6.3 + F4-External-Upstream-Blocker is the new audit-baseline**.
+
 ### 3.6 Findings and follow-up
 
 **As of gm-tlcp 0.6.1 (R-6, 2026-09-09), this comparison is informational only — no substantive defects remain in gm-tlcp.** The canonical open-finding tally lives in [`AUDIT-2026-09-06-v2.md`](AUDIT-2026-09-06-v2.md) v2-rev10 (2026-09-09). This section groups the historical + forward-looking notes into three categories.

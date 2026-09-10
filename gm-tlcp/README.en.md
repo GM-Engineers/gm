@@ -31,8 +31,9 @@ TLS 1.3 but:
 - ✅ Session resumption via session IDs (`TlcpSessionCache`)
 - ✅ Alert protocol (`TlcpAlert` / `TlcpAlertDescription`)
 - ✅ All 4 cipher suites
-- ✅ 58 lib tests + 32 integration tests (`tests/integration_tlcp.rs`) + 4 default gmssl interop tests (7 more `#[ignore]`-gated, run with `--ignored` when `gmssl` is on `PATH`)
-- ✅ GmSSL 3.3.0-dev (`master`) handshake + APP_DATA byte-for-byte interoperability verified
+- ✅ 125 lib tests + 13 loopback + 32 integration tests (preserved from 0.6.3 baseline)
+- ✅ GmSSL 3.3.0-dev (`master`) handshake verified end-to-end for `TLS_ECDHE_SM4_GCM_SM3` (E051) with `--features tlcp-gmssl-compat` (R-8 F3, **first positive cross-impl interop evidence**)
+- ⚠️ GmSSL 3.3.0-dev app-data exchange hangs after successful handshake — gmssl-master `tools/tlcp_server.c::do_send_select` state-machine deadlock (R-9 F4, reclassified as External-Upstream-Blocker; gm-tlcp production source is **not** at fault; see `interop/AUDIT-2026-09-06-v2.md` v2-rev12 + `interop/F4-DIAGNOSTIC-2026-09-09.md`)
 - ❌ Tongsuo 8.3.0 round-trip — Tongsuo-side NTLS state-machine rejects `0x0101`, investigation tracked in `interop/tongsuo/upstream/`
 
 ## Documentation

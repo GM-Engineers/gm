@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documented — F4 External-Upstream-Blocker reclassification (R-9)
+
+R-9 closes audit F4 (filed at v2-rev11 / R-8) with empirical evidence rather than a gm-tlcp code fix. Per [`gm-tlcp/interop/F4-DIAGNOSTIC-2026-09-09.md`](interop/F4-DIAGNOSTIC-2026-09-09.md), both processes were sampled mid-hang via `sample(1)`:
+
+- **gmssl server** spent 99.6% of its hung time in `do_send_select -> __select` (data-loop echo path); no time in any actual record-encryption work.
+- **gm-tlcp client** spent 100% in `mio::Selector::select` (tokio reactor parked, waiting for I/O readiness).
+- `netstat` showed server recv-Q=59 (client data waiting in kernel buffer) and client recv-Q=0 (server echo never reached the client) — classic deadlock, not a wire-format mismatch.
+
+The three record-layer hypotheses from R-8 (H1 GCM nonce per RFC 5288 §3, H2 GCM AAD per RFC 5246 §6.2.3.3, H3 CBC padding) are **eliminated by code-level comparison**. Strong hypothesis H-A: gmssl-master `tools/tlcp_server.c::do_send_select` state-machine bug — `tls_send` keeps returning `TLS_ERROR_SEND_AGAIN` while `__select` reports the socket writable. Both 500ms and 1500ms pre-write sleeps fail; this is a hard deadlock, not a timing race.
+
+#### Code changes
+
+None for gm-tlcp production source. Only the `tests/gmssl_interop.rs::gmssl_tlcp_handshake_and_app_data` 500ms pre-write sleep comment is updated to reference the R-9.1 diagnostic and clarify that the sleep does NOT fix F4 (it remains a defensive no-op for the 500ms-1000ms post-handshake race window). Production `gm-tlcp 0.6.3` source is unchanged; no version bump; no `0.6.4` release.
+
+#### Action taken
+
+F4 severity downgraded from `Critical` to `External-Upstream-Blocker` in `AUDIT-2026-09-06-v2.md` v2-rev12 (this revision). Tracking issue against gmssl-master to be opened (URL will be added once filed). The 7 `#[ignore]`-d `gmssl_interop.rs` tests remain `#[ignore]`-d; once gmssl-master resolves the deadlock, those tests can be re-evaluated for inclusion in CI.
+
+#### Verification
+
+All 7 verification gates preserved (no code changes to compile):
+- `cargo +stable fmt --check` clean
+- `cargo +stable clippy --lib --tests -- -D warnings` clean
+- `cargo +stable test --lib` 125 passed (preserved)
+- `cargo +stable test --test gm_tlcp_loopback` 13 passed (preserved)
+- `cargo +stable test --test integration_tlcp` 32 passed (preserved)
+- `cargo +stable doc --no-deps` clean
+- `cargo +stable test --features tlcp-strict --lib` 125 passed (preserved)
+
+**Audit tally post-R-9**: 7 Critical resolved, 0 Critical blocked, 3 Major resolved, 0 Major blocked, 6 Minor resolved, 0 Minor blocked, 2 Doc resolved, 0 Doc blocked, **1 External-Upstream-Blocker (F4)**.
+
 ## [0.6.3] - 2026-09-09
 
 ### Documented — GmSSL cross-impl interop verification (R-8)
