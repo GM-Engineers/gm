@@ -73,10 +73,11 @@ formalization + gap-fill, not a fresh audit from scratch:
    scope for a SPEC-COMPLIANCE audit** but is the natural next step
    (would be R-12).
 
-5. **Versioning** — `gm-crypto 0.3.0` does NOT have a `CHANGELOG.md`
-   (unlike gm-tlcp 0.6.3). Audit findings that result in a fix need
-   a `CHANGELOG.md` write + `0.3.1` SemVer PATCH bump + crates.io
-   republish.
+5. **Versioning** — `gm-crypto 0.3.0` already has a `CHANGELOG.md`
+   (at `/Users/laozhang/Work/opensource/gm/gm-crypto/CHANGELOG.md`,
+   3.4 KB; `[0.3.0] - 2026-09-07` + `[Unreleased]` entries present).
+   Audit findings that result in a fix will append a new `[0.3.1]`
+   SemVer PATCH entry + crates.io republish.
 
 ## Constraint envelope (per user)
 
@@ -135,7 +136,7 @@ For gm-crypto: 6 test files × `cargo +stable test`. The bench harness
 | Audit reveals a real gm-crypto defect | Per constraint envelope: STOP, present finding + minimal patch to user, await explicit go |
 | sm2p256v1 KAT not findable in any peer | The KAT we cite (test-curve `55B0AC62…`) is sufficient for SM2 KAP proof-of-correctness; sm2p256v1 KAT is a "nice-to-have" not a blocker |
 | Cross-impl harness scaffolding affects existing test counts | Stage as `--ignored` tests (cf. gm-tlcp `gmssl_interop.rs` pattern) so they don't run in default `cargo test` |
-| New CHANGELOG.md / 0.3.1 release affects crates.io indexing | Defer publish to R-11.6 (after user authorizes); do not auto-publish from R-11 |
+| New 0.3.1 release affects crates.io indexing | Defer publish to R-11.6 (after user authorizes); do not auto-publish from R-11 |
 | User disagrees with scope (e.g. wants R-12 constant-time audit first) | This plan is a starting proposal; await user feedback before R-11.2 |
 
 ## What R-11 explicitly does NOT do
