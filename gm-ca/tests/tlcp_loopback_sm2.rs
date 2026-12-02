@@ -297,12 +297,18 @@ async fn sm2_e013_ecc_cbc_loopback() {
 // Wire-format introspection
 // ---------------------------------------------------------------------------
 //
-// Sanity-checks that the issued SM2 sign cert carries the SM2 SPKI OID +
-// sm3WithSM2 outer signature OID. The 4 loopback tests above already
-// exercise the full X.509 path through gm-tlcp's handshake — this test
-// just locks in the OID bytes so an accidental SPKI / sig OID swap
-// (e.g., someone re-pointing the `CaSigner::sign_csr_with_profile` SM2
-// wrappers to use EC-OID instead of SM2-OID) is caught immediately.
+// Sanity-checks that the issued SM2 sign cert carries the RFC 5480
+// named-curve SPKI AlgorithmIdentifier + the sm3WithSM2 outer signature OID.
+// The 4 loopback tests above already exercise the full X.509 path through
+// gm-tlcp's handshake — this test just locks in the OID bytes so an
+// accidental SPKI / sig OID swap is caught immediately.
+//
+// SPKI AlgorithmIdentifier (RFC 5480 §2.1.1):
+//   SEQUENCE { algorithm id-ecPublicKey (1.2.840.10045.2.1),
+//              parameters sm2p256v1     (1.2.156.10197.1.301) }
+// The implicit form (the sm2 OID used directly as the algorithm OID with
+// NULL parameters) is rejected by every standard X.509 stack outside of
+// GM-only tooling, so `cert.rs` emits the named-curve form.
 
 #[test]
 fn sm2_issued_sign_cert_has_sm2_spki_and_sm3withsm2_sig() {
@@ -327,12 +333,25 @@ fn sm2_issued_sign_cert_has_sm2_spki_and_sm3withsm2_sig() {
     let (_, parsed) = x509_parser::certificate::X509Certificate::from_der(pem_obj.contents())
         .expect("x509-parser must accept CaSigner SM2 output");
 
-    // SM2 PK OID: 1.2.156.10197.1.301 (per `cert.rs::SM2_PK_OID`).
-    // Canonical DER base-128 encoding: 2A 81 1C CF 55 01 82 2D.
+    // SPKI algorithm OID: id-ecPublicKey (1.2.840.10045.2.1).
+    // Canonical DER base-128 encoding: 2A 86 48 CE 3D 02 01.
     assert_eq!(
         parsed.public_key().algorithm.algorithm.as_bytes(),
+        &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01],
+        "SPKI algorithm OID must be id-ecPublicKey (1.2.840.10045.2.1)"
+    );
+    // SPKI parameters OID: sm2p256v1 (1.2.156.10197.1.301).
+    // Canonical DER base-128 encoding: 2A 81 1C CF 55 01 82 2D.
+    let spki_params = parsed
+        .public_key()
+        .algorithm
+        .parameters
+        .as_ref()
+        .expect("SPKI AlgorithmIdentifier must carry the named-curve parameters");
+    assert_eq!(
+        spki_params.as_bytes(),
         &[0x2A, 0x81, 0x1C, 0xCF, 0x55, 0x01, 0x82, 0x2D],
-        "SPKI OID must be SM2 (1.2.156.10197.1.301)"
+        "SPKI parameters OID must be sm2p256v1 (1.2.156.10197.1.301)"
     );
     // sm3WithSM2 OID: 1.2.156.10197.1.501 (per `cert.rs::SM2_SIG_OID`).
     // Canonical DER base-128 encoding: 2A 81 1C CF 55 01 83 75.
