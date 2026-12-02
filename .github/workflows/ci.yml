@@ -99,7 +99,12 @@ jobs:
         # 14 loopback + doc + others) measured at 5-7 min in practice.
         run: timeout 600 cargo test -p gm-tlcp --features tlcp-profiles -- --test-threads=1 --nocapture
       - name: Run tests - gm-ca
-        run: timeout 240 cargo test -p gm-ca --all-targets -- --test-threads=1 --nocapture
+        # `--features tlcp-profiles` enables the TLCP profile-preset test
+        # binary (`tests/tlcp_loopback_sm2.rs`), which is
+        # `#![cfg(feature = "tlcp-profiles")]`-gated (`tests/tlcp_loopback.rs`
+        # is `#![cfg(feature = "rsa")]`-gated and stays out). Without the
+        # feature the SM2 certificate issuance path is never exercised in CI.
+        run: timeout 240 cargo test -p gm-ca --all-targets --features tlcp-profiles -- --test-threads=1 --nocapture
       - name: Run tests - gm-http-client
         run: timeout 180 cargo test -p gm-http-client --all-targets -- --test-threads=1 --nocapture
       - name: Run doctests
@@ -113,6 +118,138 @@ jobs:
         continue-on-error: true
       - name: Build in release mode (with default features + gm-tls/grpc)
         run: timeout 600 cargo build --workspace --release --all-targets --features gm-tls/grpc
+
+  feature-matrix:
+    # gm-crypto splits its algorithm families into individual Cargo features,
+    # so every combination has to keep compiling. A dependency or a module
+    # that is only reachable from a disabled algorithm would otherwise break
+    # the reduced builds without any test noticing.
+    #
+    # `--lib` is deliberate: the workspace's `gm-ca` dev-dependency depends on
+    # gm-crypto with the default features, and Cargo unifies those features
+    # into every dev-target build. Building only the library keeps the feature
+    # selection isolated, which is exactly what a downstream consumer sees.
+    # The last step of this job restores that isolation for the test targets
+    # as well, so the integration tests are checked under reduced features too.
+    name: gm-crypto Feature Matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.toml') }}
+      - name: Cache target directory
+        uses: actions/cache@v4
+        with:
+          path: target
+          key: ${{ runner.os }}-target-${{ hashFiles('**/Cargo.toml') }}
+      - name: Build every feature combination
+        run: |
+          set -euo pipefail
+          while IFS= read -r flags; do
+            echo "::group::cargo check -p gm-crypto --lib ${flags}"
+            cargo check -p gm-crypto --lib ${flags}
+            echo "::endgroup::"
+          done <<'EOF'
+          --no-default-features
+          --no-default-features --features sm2
+          --no-default-features --features sm2-kex
+          --no-default-features --features sm3
+          --no-default-features --features sm4
+          --no-default-features --features x509
+          --no-default-features --features kat
+          --no-default-features --features sm2,sm2-kex,sm3,sm4,x509,kat
+          EOF
+          echo "::group::cargo check -p gm-crypto --lib (default features)"
+          cargo check -p gm-crypto --lib
+          echo "::endgroup::"
+      - name: Assert the trimmed dependency closure
+        # An SM4-only build must not pull the SM2 / X.509 stacks into the
+        # graph. The package budget catches a regression that silently
+        # re-adds a heavy dependency to the base layer.
+        run: |
+          set -euo pipefail
+          closure() {
+            cargo tree -p gm-crypto "$@" --edges normal --prefix none \
+              | sed 's/ (\*)$//' | awk '{print $1"@"$2}' | sort -u
+          }
+          sm4_tree="$(closure --no-default-features --features sm4)"
+          count="$(printf '%s\n' "$sm4_tree" | wc -l | tr -d ' ')"
+          echo "SM4-only dependency closure: ${count} packages"
+          forbidden='^(sm2|x509-parser|elliptic-curve|pkcs8|signature|idna|pem|time|gm-der|rand_core)@'
+          # A here-string is used on purpose: `printf ... | grep -q` makes grep
+          # exit on the first match, which SIGPIPEs printf and — under
+          # `set -o pipefail` — turns a *match* into a non-zero pipeline
+          # status, so the assertion below would silently never fire.
+          if grep -Eiq "${forbidden}" <<< "${sm4_tree}"; then
+            echo "::error::the SM4-only closure contains SM2 / X.509 dependencies"
+            grep -Ei "${forbidden}" <<< "${sm4_tree}"
+            exit 1
+          fi
+          if [ "${count}" -gt 40 ]; then
+            echo "::error::the SM4-only closure grew to ${count} packages (budget: 40)"
+            exit 1
+          fi
+      - name: Build the test targets under reduced features
+        # The `--lib` matrix above cannot see the integration tests: the
+        # workspace's `gm-ca` dev-dependency depends on gm-crypto with the
+        # default features, and Cargo unifies those features into every
+        # dev-target build, so `--all-targets` would always compile the whole
+        # crate. To check the test targets under a reduced feature set, the
+        # gm-ca dev-dependency and the three gm_ca-based test files are taken
+        # out of the build for the duration of this step, then restored.
+        run: |
+          set -euo pipefail
+          manifest="gm-crypto/Cargo.toml"
+          stash="$(mktemp -d)"
+          cp "${manifest}" "${stash}/Cargo.toml"
+          if [ -f Cargo.lock ]; then
+            cp Cargo.lock "${stash}/Cargo.lock"
+          fi
+          restore() {
+            cp "${stash}/Cargo.toml" "${manifest}"
+            for f in multi_ca_anchor_chain_verify x509_enc_cert_ku x509_uri_san; do
+              if [ -f "${stash}/${f}.rs" ]; then
+                mv "${stash}/${f}.rs" "gm-crypto/tests/${f}.rs"
+              fi
+            done
+            # The reduced-feature builds rewrite the (untracked) workspace lock
+            # file; restore it so that a step added later sees the same
+            # dependency graph.
+            if [ -f "${stash}/Cargo.lock" ]; then
+              cp "${stash}/Cargo.lock" Cargo.lock
+            fi
+          }
+          trap restore EXIT
+          python3 -c '
+          import re, pathlib
+          p = pathlib.Path("gm-crypto/Cargo.toml")
+          pattern = re.compile(r"^\[dev-dependencies\.gm-ca\]\n(?:[A-Za-z0-9_.-]+[ \t]*=.*\n)*", re.MULTILINE)
+          src, n = pattern.subn("", p.read_text())
+          if n != 1:
+              raise SystemExit(f"expected exactly one [dev-dependencies.gm-ca] table, found {n}")
+          p.write_text(src)
+          '
+          for f in multi_ca_anchor_chain_verify x509_enc_cert_ku x509_uri_san; do
+            mv "gm-crypto/tests/${f}.rs" "${stash}/${f}.rs"
+          done
+          flags=(
+            "--no-default-features"
+            "--no-default-features --features sm3"
+            "--no-default-features --features sm4"
+            "--no-default-features --features sm2"
+            "--no-default-features --features x509"
+            "--no-default-features --features kat"
+          )
+          for f in "${flags[@]}"; do
+            echo "::group::cargo check -p gm-crypto --all-targets ${f}"
+            cargo check -p gm-crypto --all-targets ${f}
+            echo "::endgroup::"
+          done
 
   fuzz-build:
     name: Build Fuzz Targets
