@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "sm3")]
+
 //! SM3 hash and HMAC tests
 
 use gm_crypto::sm3::{Sm3Hasher, Sm3Hmac};

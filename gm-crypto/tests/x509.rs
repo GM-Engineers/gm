@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "x509")]
+
 //! X.509 certificate parsing tests
 
 use gm_crypto::x509::parse_cert_pem;

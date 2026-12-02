@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "x509")]
+
 //! PR-4.8 / P2-1: RFC 5280 §4.2 unknown critical extension rejection.
 //!
 //! Per RFC 5280 §4.2:

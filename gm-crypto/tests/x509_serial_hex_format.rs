@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "x509")]
+
 //! Regression tests for `CertInfo::serial_hex` format.
 //!
 //! Format invariant: lowercase hexadecimal encoding of the

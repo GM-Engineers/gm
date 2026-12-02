@@ -200,24 +200,28 @@ pub use zeroize::ZeroizeOnDrop;
 // SM2 Trait Implementations
 // ============================================================================
 
+#[cfg(feature = "sm2")]
 impl AsymmetricSign for crate::sm2::Sm2Signer {
     fn sign(&self, data: &[u8]) -> Result<Vec<u8>, CryptoError> {
         self.sign(data)
     }
 }
 
+#[cfg(feature = "sm2")]
 impl AsymmetricVerify for crate::sm2::Sm2Verifier {
     fn verify(&self, data: &[u8], signature: &[u8]) -> Result<(), CryptoError> {
         self.verify(data, signature)
     }
 }
 
+#[cfg(feature = "sm2")]
 impl AsymmetricEncrypt for crate::sm2::Sm2Encryptor {
     fn encrypt(&self, plaintext: &[u8]) -> Result<Vec<u8>, CryptoError> {
         self.encrypt(plaintext)
     }
 }
 
+#[cfg(feature = "sm2")]
 impl AsymmetricDecrypt for crate::sm2::Sm2Decryptor {
     fn decrypt(&self, ciphertext: &[u8]) -> Result<Vec<u8>, CryptoError> {
         self.decrypt(ciphertext)
@@ -231,15 +235,18 @@ impl AsymmetricDecrypt for crate::sm2::Sm2Decryptor {
 /// Zeroizing wrapper for SM2 ECDH shared secret bytes.
 ///
 /// Automatically zeroizes on drop to prevent secret leakage.
+#[cfg(feature = "sm2")]
 #[derive(Clone, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct Sm2SharedSecret(Vec<u8>);
 
+#[cfg(feature = "sm2")]
 impl AsRef<[u8]> for Sm2SharedSecret {
     fn as_ref(&self) -> &[u8] {
         &self.0
     }
 }
 
+#[cfg(feature = "sm2")]
 impl KeyAgreement for crate::sm2::Sm2EcdhKeypair {
     type PublicKey = Vec<u8>;
     type SharedSecret = Sm2SharedSecret;
@@ -263,6 +270,7 @@ impl KeyAgreement for crate::sm2::Sm2EcdhKeypair {
 // ============================================================================
 
 /// SM3 Digest implementation
+#[cfg(feature = "sm3")]
 impl Digest for crate::sm3::Sm3Hasher {
     const OUTPUT_SIZE: usize = 32;
 
@@ -272,6 +280,7 @@ impl Digest for crate::sm3::Sm3Hasher {
 }
 
 /// SM3 HMAC implementation
+#[cfg(feature = "sm3")]
 impl Mac for crate::sm3::Sm3Hmac {
     fn mac(key: &[u8], data: &[u8]) -> Result<Vec<u8>, CryptoError> {
         let hmac = Self::new(key);
@@ -285,6 +294,7 @@ impl Mac for crate::sm3::Sm3Hmac {
 }
 
 /// SM4-GCM AEAD implementation
+#[cfg(feature = "sm4")]
 impl AeadEncrypt for crate::sm4::Sm4Cipher {
     const NONCE_SIZE: usize = 12;
     const TAG_SIZE: usize = 16;
@@ -310,6 +320,7 @@ impl AeadEncrypt for crate::sm4::Sm4Cipher {
 }
 
 /// SM4-CBC block cipher implementation
+#[cfg(feature = "sm4")]
 impl BlockCipher for crate::sm4::Sm4Cipher {
     const KEY_SIZE: usize = 16;
     const BLOCK_SIZE: usize = 16;
@@ -380,12 +391,14 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(feature = "sm3")]
     fn test_sm3_digest_trait() {
         let hash = <crate::sm3::Sm3Hasher as Digest>::hash(b"abc").unwrap();
         assert_eq!(hash.len(), 32);
     }
 
     #[test]
+    #[cfg(feature = "sm3")]
     fn test_sm3_mac_trait() {
         let key = b"test-key-12345678901234567890";
         let data = b"test data for HMAC";
@@ -395,6 +408,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "sm4")]
     fn test_sm4_aead_trait() {
         let key = [0x42u8; 16];
         let cipher = crate::sm4::Sm4Cipher::new(&key).unwrap();
@@ -411,6 +425,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "sm4")]
     fn test_sm4_block_cipher_trait() {
         let key = [0x42u8; 16];
         let cipher = crate::sm4::Sm4Cipher::new(&key).unwrap();
@@ -438,6 +453,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "sm2")]
     fn test_sm2_sign_verify_traits() {
         let key_pair = crate::sm2::Sm2KeyPair::generate().unwrap();
         let signer = crate::sm2::Sm2Signer::new(&key_pair).unwrap();
@@ -455,6 +471,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "sm2")]
     fn test_sm2_encrypt_decrypt_traits() {
         let key_pair = crate::sm2::Sm2KeyPair::generate().unwrap();
         let encryptor =
@@ -473,6 +490,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "sm2")]
     fn test_sm2_key_agreement_trait() {
         let mut alice = crate::sm2::Sm2EcdhKeypair::generate().unwrap();
         let mut bob = crate::sm2::Sm2EcdhKeypair::generate().unwrap();
@@ -495,6 +513,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(all(feature = "sm3", feature = "sm4"))]
     fn test_digest_output_size() {
         assert_eq!(<crate::sm3::Sm3Hasher as Digest>::OUTPUT_SIZE, 32);
         assert_eq!(<crate::sm4::Sm4Cipher as AeadEncrypt>::NONCE_SIZE, 12);

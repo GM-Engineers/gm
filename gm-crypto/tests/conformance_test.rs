@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(all(feature = "sm2", feature = "sm3", feature = "sm4"))]
+
 //! GM 算法一致性对比测试：Rust 实现 vs GmSSL 3.1.1
 //!
 //! 运行方式：cargo test --test conformance_test -- --nocapture

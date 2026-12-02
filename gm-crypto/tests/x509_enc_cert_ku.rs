@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "x509")]
+
 //! Enc-cert KeyUsage "present-must-match" enforcement (GB/T 38636-2020
 //! §6.4.6.1.2 b).
 //!

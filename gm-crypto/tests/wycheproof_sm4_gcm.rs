@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "sm4")]
+
 //! Wycheproof SM4-GCM Known Answer Tests.
 //!
 //! Source: C2SP Wycheproof `sm4_gcm_test.json` (testvectors_v1/), transcribed

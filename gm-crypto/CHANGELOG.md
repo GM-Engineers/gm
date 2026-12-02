@@ -7,6 +7,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+### Added
+
+- **Per-algorithm Cargo features.** Each algorithm family can now be enabled
+  on its own, so a consumer that needs only one primitive no longer has to
+  build the whole SM2 / X.509 stack:
+
+  | Feature | Module | Implies |
+  |---------|--------|---------|
+  | `sm2` | `gm_crypto::sm2` | `sm3` |
+  | `sm2-kex` | `gm_crypto::sm2_kex` | `sm2` |
+  | `sm3` | `gm_crypto::sm3` | — |
+  | `sm4` | `gm_crypto::sm4` | — |
+  | `x509` | `gm_crypto::x509` | `sm2` |
+  | `kat` | `gm_crypto::kat` | `sm2`, `sm2-kex`, `sm3`, `sm4` |
+
+  The `default` feature set enables all of them, so the 0.3.x surface is
+  unchanged apart from the additions listed below (`Sm3HmacCtx`,
+  `pbkdf2_hmac_sm3` and the `gm_crypto::digest` re-export). The `error`,
+  `utils` and `traits` modules are always compiled.
+- `gm_crypto::digest`: the RustCrypto `digest` crate is re-exported from the
+  crate root, so a consumer can name the exact `digest` release that
+  `sm3::Sm3HmacCtx` implements its traits in terms of instead of depending on
+  a different `digest` version.
+
+- `gm_crypto::sm3::pbkdf2_hmac_sm3`: PBKDF2 (RFC 8018 §5.2) with HMAC-SM3
+  as the PRF. An iteration count of 0 and an empty output buffer are
+  rejected with an error; every other parameter combination produces a
+  deterministic derived key.
+- `gm_crypto::sm3::Sm3HmacCtx`: incremental HMAC-SM3 state implementing the
+  RustCrypto `digest` traits (`KeyInit`, `Update`, `FixedOutput`,
+  `FixedOutputReset`, `Reset`) and the `Mac` marker trait, so it can be used
+  as the PRF of PRF-generic APIs such as the `pbkdf2` crate. HMAC keys of any
+  length are accepted; keys longer than the SM3 block size are hashed first
+  (RFC 2104).
+
+### Changed
+
+- `Sm3Hmac::compute` now delegates to `Sm3HmacCtx`, leaving a single HMAC
+  implementation in the crate. The computed value and the function signature
+  are unchanged.
+- The algorithm-specific trait implementations in `gm_crypto::traits` (the
+  `Digest` / `Mac` impls for SM3, the `AeadEncrypt` / `BlockCipher` impls for
+  SM4 and the asymmetric impls for SM2) are now compiled only when the
+  corresponding algorithm feature is enabled. The trait definitions
+  themselves are always available.
+- `gm_crypto::traits::Sm2SharedSecret` is now only compiled when the `sm2`
+  feature is enabled, because it is the associated type of the SM2
+  `KeyAgreement` implementation. It is unaffected for consumers that keep the
+  default features enabled.
+
+### Breaking Changes
+
+- `--no-default-features` now selects the shared base layer only
+  (`error`, `utils`, `traits`) instead of the complete crate. Before this
+  release gm-crypto had no feature table at all, so the flag was a no-op.
+  Consumers that asked for `default-features = false` and then used an
+  algorithm module now have to name the feature they need:
+  `features = ["sm4"]`, `features = ["sm3"]`, and so on.
+- The crate version moves from the 0.3 series to 0.4.0 because of the change
+  above. Consumers pinning `gm-crypto = "0.3"` must move to `"0.4"`.
+
+### Removed
+
+- The `serde` dependency was removed. Nothing in the crate referenced it.
+- The `rand` dependency was removed. The crate only ever used
+  `rand_core::OsRng`; the `rand` crate appeared in the dependency list
+  without a single code reference.
+- The `subtle` dependency left the unconditional base layer. It is only
+  reachable from the constant-time comparisons in the SM2, SM3 and SM4
+  modules, so it is now enabled by those features instead. A
+  `--no-default-features` build pulls 12 packages instead of 13.
+
+  Together these two removals drop 7 packages from the default dependency
+  closure, which goes from 114 to 107 packages. A consumer that only needs
+  SM4-GCM can now build with `default-features = false, features = ["sm4"]`
+  and pulls 27 packages instead of 107, with no SM2, X.509 or IDNA crates in
+  the graph.
+
 ## [0.3.13] - 2026-10-26
 
 ### Documentation
@@ -679,6 +759,7 @@ removed. The crate's public surface is fully backwards-compatible with
 the 0.1.x series.
 
 [Unreleased]: https://github.com/GM-Engineers/gm/compare/main...HEAD
+[0.4.0]: https://github.com/GM-Engineers/gm/compare/gm-crypto-v0.3.13...gm-crypto-v0.4.0
 [0.3.11]: https://github.com/GM-Engineers/gm/compare/gm-crypto-v0.3.10...gm-crypto-v0.3.11
 [0.3.10]: https://github.com/GM-Engineers/gm/compare/gm-crypto-v0.3.9...gm-crypto-v0.3.10
 [0.3.6]: https://github.com/GM-Engineers/gm/compare/gm-crypto-v0.3.5...gm-crypto-v0.3.6

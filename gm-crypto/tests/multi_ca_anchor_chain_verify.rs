@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "x509")]
+
 //! Unit-level multi-CA trust anchor regression tests.
 //!
 //! Calls `verify_cert_chain_sm2_chain_with_distid_policy`

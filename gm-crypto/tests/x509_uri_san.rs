@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "x509")]
+
 //! PR-2.3 (P0-6): URI SAN matching — SPIFFE ID verification.
 //!
 //! Tests the new `validate_uri_only` entry point + `SpiffeId::parse` helper.

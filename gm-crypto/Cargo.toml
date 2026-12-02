@@ -1,7 +1,7 @@
 [package]
 rust-version = "1.85"
 name = "gm-crypto"
-version = "0.3.13"
+version = "0.4.0"
 edition = "2024"
 authors = ["Eric Zhang"]
 license = "MIT OR Apache-2.0"
@@ -11,45 +11,91 @@ keywords = ["sm2", "sm3", "sm4", "gm", "cryptography"]
 categories = ["cryptography"]
 readme = "README.md"
 
+[features]
+# Each algorithm family can be enabled on its own so that a consumer that
+# needs, say, only SM4-GCM does not have to build the SM2 / X.509 stack.
+#
+# `default` keeps the complete 0.3.x surface, so existing consumers are
+# unaffected. Turning the default features off yields the shared base layer
+# only (`error`, `utils`, `traits`).
+default = ["sm2", "sm2-kex", "sm3", "sm4", "x509", "kat"]
+
+# SM2 needs SM3 (the digest used by the sign/verify paths).
+sm2 = ["dep:sm2", "dep:elliptic-curve", "dep:pkcs8", "dep:signature", "dep:rand_core", "dep:gm-der", "dep:subtle", "sm3"]
+# SM2 key exchange builds on the SM2 key pair, so it implies `sm2`.
+sm2-kex = ["sm2"]
+sm3 = ["dep:sm3", "dep:digest", "dep:pbkdf2", "dep:subtle"]
+sm4 = ["dep:sm4", "dep:ctr", "dep:ghash", "dep:universal-hash", "dep:typenum", "dep:subtle"]
+# X.509 certificate handling builds on the SM2 signer/verifier, and it also
+# uses `gm-der` directly for the DER encodings it builds.
+x509 = ["sm2", "dep:gm-der", "dep:time", "dep:pem", "dep:x509-parser", "dep:idna"]
+# The known-answer-test module covers every algorithm, so it enables them all.
+kat = ["sm2", "sm2-kex", "sm3", "sm4"]
+
 [dependencies]
-gm-der = { path = "../gm-der", version = "0.1.0" }
-sm2 = { version = "0.13", features = ["dsa", "pkcs8", "arithmetic", "pem"] }
-sm3 = { version = "0.4" }
-sm4 = { version = "0.5" }
-time = "0.3"
-ghash = "0.5"
-ctr = "0.9"
-universal-hash = "0.5"
+# --- shared base layer (always compiled) ---
+# The error type, the byte/string helpers and the trait definitions are part
+# of the crate's public surface and are re-exported from the crate root, so
+# they are not feature-gated.
 hex = "0.4"
 base64 = { version = "0.22", features = ["alloc"] }
-serde = { version = "1.0", features = ["derive"] }
 thiserror = "2"
-typenum = "1"
-elliptic-curve = "0.13"
-rand = "0.10"
-rand_core = { version = "0.6", features = ["getrandom"] }
-subtle = "2.6"
+# `traits` re-exports `ZeroizeOnDrop`, which makes `zeroize` public API.
 zeroize = { version = "1", features = ["derive"] }
-pem = "3.0"
-x509-parser = "0.16"
-signature = "2.2"
-pkcs8 = { version = "0.10", features = ["encryption", "pem"] }
+
+# --- optional, one group per algorithm family ---
+gm-der = { path = "../gm-der", version = "0.1.0", optional = true }
+sm2 = { version = "0.13", features = ["dsa", "pkcs8", "arithmetic", "pem"], optional = true }
+sm3 = { version = "0.4", optional = true }
+sm4 = { version = "0.5", optional = true }
+# RustCrypto `digest` traits (Update / FixedOutput / FixedOutputReset / Reset)
+# used by the incremental HMAC-SM3 state. The `mac` feature is requested
+# explicitly because `Sm3HmacCtx` implements `digest::MacMarker`, which the
+# crate root only re-exports under that feature; it must not be left to feature
+# unification with other crates. `KeyInit` / `Key` / `InvalidLength` /
+# `KeySizeUser` are taken from `digest::crypto_common`, which is unconditional.
+digest = { version = "0.10.7", features = ["mac"], optional = true }
+# Generic PBKDF2 implementation (RFC 8018). The `hmac` feature is not
+# enabled: only the PRF-generic entry point is used, with this crate's own
+# HMAC-SM3 as the PRF.
+pbkdf2 = { version = "0.12", default-features = false, optional = true }
+time = { version = "0.3", optional = true }
+ghash = { version = "0.5", optional = true }
+ctr = { version = "0.9", optional = true }
+universal-hash = { version = "0.5", optional = true }
+typenum = { version = "1", optional = true }
+elliptic-curve = { version = "0.13", optional = true }
+# `rand_core` supplies the OS CSPRNG (`OsRng`) used by the SM2 key pair
+# generator and the SM2 key exchange.
+rand_core = { version = "0.6", features = ["getrandom"], optional = true }
+pem = { version = "3.0", optional = true }
+x509-parser = { version = "0.16", optional = true }
+signature = { version = "2.2", optional = true }
+pkcs8 = { version = "0.10", features = ["encryption", "pem"], optional = true }
 # IDN/Punycode normalization: already in the workspace's
 # transitive dep graph (transitively via reqwest → url). Adding it
 # as a direct dependency costs zero new downloads but gives us
 # UTS#46-compliant IDNA processing for TLCP deployments using
 # Chinese IDN domains like `.cn` / `.中国` / `.政务`.
-idna = "1"
+idna = { version = "1", optional = true }
+# Constant-time comparison, used by the verification path of every algorithm.
+# It is only reachable from the algorithm modules, so it is trimmed with them.
+subtle = { version = "2.6", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1.0", features = ["full"] }
 criterion = { version = "0.5", features = ["html_reports"] }
+# Reference implementation used to cross-check the crate's own HMAC-SM3 and
+# PBKDF2-HMAC-SM3 outputs byte for byte. It is development-only and adds no
+# package to the published dependency graph.
+hmac = "0.12"
 # PR-4.8 (P2-1): tempdir for synthetic openssl-issued cert fixtures.
 tempdir = "0.3"
 
 [[bench]]
 name = "sm_benchmarks"
 harness = false
+required-features = ["sm2", "sm3", "sm4"]
 
 [dev-dependencies.gm-ca]
 path = "../gm-ca"

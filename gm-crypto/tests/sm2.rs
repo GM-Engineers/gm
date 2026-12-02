@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(all(feature = "sm2", feature = "sm3", feature = "sm4"))]
+
 //! SM2 tests
 
 use gm_crypto::CryptoError;

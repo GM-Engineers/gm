@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "sm4")]
+
 //! SM4 cipher tests — error paths, known-answer vectors, edge cases
 
 use gm_crypto::sm4::Sm4Cipher;

@@ -1,3 +1,7 @@
+// The algorithm modules exercised by this test are behind Cargo
+// features, so the whole file is compiled out when they are off.
+#![cfg(feature = "sm2")]
+
 //! PBES2 key-derivation-function selection for encrypted SM2 PKCS#8
 //! export (`Sm2KeyPair::to_encrypted_pem_with_kdf`).
 //!
