@@ -1,7 +1,7 @@
 [package]
 authors = ["Eric Zhang"]
 name = "gm-tlcp"
-version = "0.8.1"
+version = "0.8.2"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "TLCP (Transport Layer Cryptographic Protocol, GB/T 38636-2020) core library in pure Rust with SM2/SM3/SM4 support"
@@ -45,7 +45,7 @@ exclude = [
 
 [dependencies]
 # 国密算法原语（SM2/SM3/SM4/SM9）
-gm-crypto = { path = "../gm-crypto", version = "0.3.13" }
+gm-crypto = { path = "../gm-crypto", version = "0.4" }
 gm-sm9-rs = { path = "../gm-sm9-rs", version = "0.1", default-features = false, features = ["pure-rust"] }
 
 # Phase E: `time` is required by `gm_crypto::x509::verify::verify_against_anchors`
@@ -76,7 +76,9 @@ rsa = { version = "0.9", default-features = false, features = ["std", "pem"] }
 sha2 = "0.10"
 signature = "2"
 sm3 = "0.5"  # for digest::Digest trait impl on Sm3Digest (R-5 helper)
-digest = "0.10"  # matches sm3 0.5's transitive dep; used for Sm3Core block API
+# Pinned to 0.10 to match gm-crypto's `digest` requirement; `sm3 0.5` pulls
+# `digest 0.11` separately, so both 0.10 and 0.11 are in the dependency graph.
+digest = "0.10"  # used for Sm3Core block API
 
 # 异步运行时（handshake / 流 I/O）
 tokio = { version = "1", features = ["io-util", "net", "sync", "time"] }

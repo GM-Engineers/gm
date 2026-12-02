@@ -48,8 +48,8 @@ gm/                          # Workspace root
 
 ```toml
 [dependencies]
-gm-crypto = "0.3"
-gm-tlcp   = "0.7"
+gm-crypto = "0.4"
+gm-tlcp   = "0.8"
 gm-sm9-rs = "0.1"
 ```
 

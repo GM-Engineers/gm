@@ -4,20 +4,21 @@ All notable changes to the GM cryptographic library suite.
 
 ## [Unreleased]
 
+## [0.8.2 / 0.4.4 / 0.2.17 / 0.4.0 / 0.1.2] - 2026-12-02 (gm-crypto per-algorithm features)
+
 > Cross-cutting summary only. Full per-PR detail lives in the
 > subcrate CHANGELOGs (`gm-crypto/CHANGELOG.md`,
 > `gm-tls/CHANGELOG.md`, `gm-tlcp/CHANGELOG.md`, `gm-ca/CHANGELOG.md`).
 >
-> Cargo.toml versions are ahead of crates.io: the PR-4.x bumps
-> below are committed on `main` but **no annotated `*-vX.Y.Z` tag
-> has been cut** since the Phase J coordinated release.
+> | Crate | Cargo.toml | Release tag |
+> |-------|------------|-------------|
+> | `gm-crypto` | 0.4.0 | `gm-crypto-v0.4.0` |
+> | `gm-sm9-rs` | 0.1.2 | `gm-sm9-rs-v0.1.2` |
+> | `gm-tls` | 0.2.17 | `gm-tls-v0.2.17` |
+> | `gm-ca` | 0.4.4 | `gm-ca-v0.4.4` |
+> | `gm-tlcp` | 0.8.2 | `gm-tlcp-v0.8.2` |
 >
-> | Crate | Cargo.toml | Latest crates.io tag |
-> |-------|------------|----------------------|
-> | `gm-tls` | 0.2.14 | `gm-tls-v0.2.2` |
-> | `gm-tlcp` | 0.7.4 | `gm-tlcp-v0.6.6` |
-> | `gm-ca` | 0.4.2 | (Phase J release) |
-> | `gm-crypto` | 0.3.8 | (Phase J release) |
+> `gm-der` (0.1.0) and `gm-http-client` (0.1.0) are unchanged in this round.
 
 ### Security hardening
 
@@ -55,9 +56,34 @@ All notable changes to the GM cryptographic library suite.
 - **`gm-tls` PR-4.9 / P2-2 + P2-5** — `GmTlsConnector` URI host+port resolution (closes silent-fallback + IPv6 bug).
 - **`gm-ca` PR-4.2 / P1-1** — configurable mTLS via `GRPC_TLS_REQUIRE_CLIENT_AUTH`.
 
+### gm-crypto 0.4.0 — per-algorithm Cargo features
+
+- **`gm-crypto` PR-4.30** — PBKDF2-HMAC-SM3 (`sm3::pbkdf2_hmac_sm3`, RFC 8018 §5.2
+  with HMAC-SM3 as the PRF) and `Sm3HmacCtx`, an incremental HMAC-SM3 state that
+  implements the RustCrypto `digest` traits so it can serve as the PRF of
+  PRF-generic APIs.
+- **`gm-crypto` PR-4.31** — every algorithm family is now an individual Cargo
+  feature (`sm2`, `sm2-kex`, `sm3`, `sm4`, `x509`, `kat`). `default` keeps the
+  complete 0.3.x surface, so existing consumers need no change; a consumer that
+  only needs SM4-GCM can use `default-features = false, features = ["sm4"]` and
+  pull 27 packages instead of 107, with no SM2 / X.509 / IDNA crates in the
+  graph. The `serde` and `rand` dependencies — both with zero code references —
+  were removed.
+- **Breaking** — `--no-default-features` now selects the shared base layer
+  (`error`, `utils`, `traits`) instead of the complete crate. Consumers pinning
+  `gm-crypto = "0.3"` move to `"0.4"`; the `gm-tls` / `gm-ca` / `gm-tlcp` /
+  `gm-sm9-rs` manifests were updated accordingly.
+
 ### Dependencies
 
-- `gm-crypto` requires RustCrypto `rsa` 0.9 / `sha2` 0.10 / `sha1` 0.10 (versions synced with gm-tlcp 0.7.x).
+- `gm-ca`'s optional `rsa` feature pulls RustCrypto `rsa` 0.9 / `sha2` 0.10 /
+  `sha1` 0.10 (versions synced with gm-tlcp 0.7.x). `gm-crypto` depends on
+  none of them.
+- `gm-crypto`'s algorithm dependencies became optional (PR-4.31): the default
+  dependency closure drops from 114 to 107 packages, and an SM4-only build
+  pulls 27.
+- The `gm-crypto` requirement moves from `^0.3` to `^0.4` in `gm-tls` /
+  `gm-ca` / `gm-tlcp` / `gm-sm9-rs`.
 
 ## [0.6.5 / 0.3.2 / 0.2.1] - 2026-09-18 (Phase J — RFC 5280 §5 CRL revocation)
 

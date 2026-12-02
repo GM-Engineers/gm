@@ -41,8 +41,8 @@ Add to `Cargo.toml`:
 
 ```toml
 [dependencies]
-gm-crypto = "0.3"
-gm-tlcp = "0.6"
+gm-crypto = "0.4"
+gm-tlcp = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```
 

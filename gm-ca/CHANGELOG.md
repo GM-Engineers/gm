@@ -7,7 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-02
+
+### Changed
+
+- The `gm-crypto` dependency requirement moves from `^0.3` to `^0.4`.
+  `gm-crypto 0.4.0` splits its algorithm families into individual Cargo
+  features; `gm-ca` keeps the default feature set, so its own public API is
+  unchanged.
+
+### Tested against
+
+- `gm-crypto 0.4.0` — the sibling-crate version this release was built and
+  tested against (the dependency requirement is `^0.4`).
+- `gm-tls 0.2.17` — the sibling-crate version this release was built and
+  tested against (the dependency requirement is `^0.2.2`).
+
+### Removed
+
+- The `prost-types` dependency was removed. Nothing in the crate referenced
+  it, so it is no longer part of `gm-ca`'s published dependency closure.
+
 ### Fixed
+
+- **Stale SPKI assertion in `tests/tlcp_loopback_sm2.rs`.** The test
+  `sm2_issued_sign_cert_has_sm2_spki_and_sm3withsm2_sig` still expected the
+  *implicit* SM2 form in the SPKI `AlgorithmIdentifier` (the sm2 OID used
+  directly as the algorithm OID). `cert.rs` has emitted the RFC 5480 §2.1.1
+  named-curve form — `SEQUENCE { id-ecPublicKey (1.2.840.10045.2.1),
+  sm2p256v1 (1.2.156.10197.1.301) }` — since the DER-compliance work, and
+  `cert.rs::regression_spki_uses_id_ec_public_key_with_sm2_curve` asserts
+  exactly that. The two assertions contradicted each other, so the test
+  failed whenever it was actually run. It now asserts the named-curve
+  algorithm OID *and* the named-curve parameters OID, which keeps the
+  original intent (catching an accidental SPKI / signature OID swap).
+  The test lives behind `#![cfg(feature = "tlcp-profiles")]`, so the CI step
+  for `gm-ca` now enables that feature — previously the binary was skipped
+  entirely and the stale assertion was never reached.
 
 - **X.509 / CRL `signatureValue` DER wrap (RFC 5480 §3, GM/T 0015-2012 §6).**
   gm-ca 0.4.2 wrapped the raw 64-byte SM2 signature (`r||s`)
@@ -521,6 +557,7 @@ require CA re-provisioning.
 - Generic CA service for SM2 certificate management.
 
 [Unreleased]: https://github.com/GM-Engineers/gm/compare/main...HEAD
+[0.4.4]: https://github.com/GM-Engineers/gm/compare/gm-ca-v0.4.3...gm-ca-v0.4.4
 [0.2.1]: https://github.com/GM-Engineers/gm/compare/gm-ca-v0.2.0...gm-ca-v0.2.1
 [0.2.0]: https://github.com/GM-Engineers/gm/compare/gm-ca-v0.1.2...gm-ca-v0.2.0
 [0.1.2]: https://github.com/GM-Engineers/gm/compare/gm-ca-v0.1.1...gm-ca-v0.1.2

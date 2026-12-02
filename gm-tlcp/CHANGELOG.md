@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-02
+
+### Changed
+
+- The `gm-crypto` dependency requirement moves from `^0.3` to `^0.4`.
+  `gm-crypto 0.4.0` splits its algorithm families into individual Cargo
+  features; `gm-tlcp` keeps the default feature set, so its own public API is
+  unchanged.
+
+### Tested against
+
+- `gm-crypto 0.4.0` — the sibling-crate version this release was built and
+  tested against (the dependency requirement is `^0.4`).
+- `gm-sm9-rs 0.1.2` — the sibling-crate version this release was built and
+  tested against (the dependency requirement is `^0.1`).
+- `gm-ca 0.4.4` — the sibling-crate version this release was built and
+  tested against (the dependency requirement is `^0.4`).
+
 ## [0.8.1] - 2026-10-26
 
 ### Changed
@@ -1915,6 +1933,7 @@ server-side PMS decryption** (R-5 / 0.6.0) and **SM9 suites** (R-4
   accidentally pushed to a public mirror.
 
 [Unreleased]: https://github.com/GM-Engineers/gm/compare/main...HEAD
+[0.8.2]: https://github.com/GM-Engineers/gm/compare/gm-tlcp-v0.8.1...gm-tlcp-v0.8.2
 [0.6.5]: https://github.com/GM-Engineers/gm/compare/gm-tlcp-v0.6.4...gm-tlcp-v0.6.5
 [0.6.4]: https://github.com/GM-Engineers/gm/compare/gm-tlcp-v0.6.3...gm-tlcp-v0.6.4
 [0.6.3]: https://github.com/GM-Engineers/gm/compare/gm-tlcp-v0.6.2...gm-tlcp-v0.6.3

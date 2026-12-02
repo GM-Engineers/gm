@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.17] - 2026-12-02
+
+### Changed
+
+- The `gm-crypto` dependency requirement moves from `^0.3` to `^0.4`.
+  `gm-crypto 0.4.0` splits its algorithm families into individual Cargo
+  features; `gm-tls` keeps the default feature set, so its own public API is
+  unchanged.
+
+### Tested against
+
+- `gm-crypto 0.4.0` — the sibling-crate version this release was built and
+  tested against (the dependency requirement is `^0.4`).
+
+### Fixed
+
+- **`clippy::unnecessary_to_owned` in `tests/property_tests.rs`.** The ALPN
+  property test allocated a `String` per assertion (`selected.to_string()`)
+  only to hand it to `Vec::<String>::contains`, which needs a `&String`. The
+  assertion is now an iterator comparison (`server.iter().any(|s| s ==
+  selected)`), which drops the allocation. The lint had been failing the
+  workspace `clippy` CI job since the nightly toolchain picked it up; no
+  behaviour change.
+
 ## [0.2.16] - 2026-10-09
 
 ### Fixed
@@ -636,5 +660,6 @@ gm-tlcp = "0.1"
 - No 0-RTT support
 - Domain validation is case-insensitive only
 [Unreleased]: https://github.com/GM-Engineers/gm/compare/main...HEAD
+[0.2.17]: https://github.com/GM-Engineers/gm/compare/gm-tls-v0.2.16...gm-tls-v0.2.17
 [0.2.1]: https://github.com/GM-Engineers/gm/compare/gm-tls-v0.2.0...gm-tls-v0.2.1
 [0.2.0]: https://github.com/GM-Engineers/gm/releases/tag/gm-tls-v0.2.0

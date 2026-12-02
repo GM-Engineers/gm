@@ -41,8 +41,8 @@ TLCP 在结构上类似 TLS 1.3，但**与 TLS 1.3 不兼容**：
 
 ```toml
 [dependencies]
-gm-crypto = "0.3"
-gm-tlcp = "0.6"
+gm-crypto = "0.4"
+gm-tlcp = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```
 
