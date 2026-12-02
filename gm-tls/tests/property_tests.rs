@@ -245,9 +245,9 @@ fn test_alpn_returns_from_server_list() {
 
         if let Some(selected) = result {
             // Selected protocol must be from server list
-            prop_assert!(server.contains(&selected.to_string()), "Selected protocol must be from server list");
+            prop_assert!(server.iter().any(|s| s == selected), "Selected protocol must be from server list");
             // Selected protocol must be from client list (already verified by being selected)
-            prop_assert!(client.contains(&selected.to_string()), "Selected protocol must be from client list");
+            prop_assert!(client.iter().any(|c| c == selected), "Selected protocol must be from client list");
         }
     });
 }
