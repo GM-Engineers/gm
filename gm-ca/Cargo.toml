@@ -36,7 +36,7 @@ rand = "0.10"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 metrics = "0.24"
-metrics-exporter-prometheus = { version = "0.16", default-features = false, features = ["http-listener"] }
+metrics-exporter-prometheus = { version = "0.19", default-features = false, features = ["http-listener"] }
 subtle = "2"
 zeroize = { version = "1", features = ["derive"] }
 # Optional: RSA CA signer for the TLCP RSA suites (E019/E01C/E059/E05A).
